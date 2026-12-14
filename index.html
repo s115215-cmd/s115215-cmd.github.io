@@ -1,0 +1,181 @@
+
+<!doctype html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#f7f7f5">
+  <title>Daily Flow｜每日時間管理</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#">
+        <span class="brand-mark">D</span>
+        <span>Daily Flow</span>
+      </a>
+      <div class="topbar-right">
+        <span class="today-label" id="topDate"></span>
+        <button class="icon-button" id="todayButton" type="button">回到今天</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="timeline-panel panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">YOUR DAY</p>
+            <h1>每日時間軸</h1>
+            <p class="muted" id="timelineDate"></p>
+          </div>
+          <div class="date-controls">
+            <button class="icon-button square" id="prevDay" type="button">‹</button>
+            <button class="icon-button square" id="nextDay" type="button">›</button>
+          </div>
+        </div>
+
+        <div class="timeline-summary">
+          <span class="summary-dot"></span>
+          <span id="eventSummary">今天還沒有安排事件</span>
+        </div>
+
+        <div class="timeline-scroll" id="timeline">
+          <div class="timeline-grid" id="timelineGrid"></div>
+          <div class="current-time-line" id="currentTimeLine" hidden></div>
+        </div>
+
+        <p class="timeline-note">
+          點選右側「新增行程」，即可將事件安排到時間軸。
+        </p>
+      </aside>
+
+      <section class="tasks-panel panel">
+        <div class="panel-heading tasks-heading">
+          <div>
+            <p class="eyebrow">FOCUS ON WHAT MATTERS</p>
+            <h2>待辦事項</h2>
+            <p class="muted">把想完成的事，一件一件做好。</p>
+          </div>
+          <div class="progress-ring">
+            <strong id="progressPercent">0%</strong>
+            <span>完成率</span>
+          </div>
+        </div>
+
+        <form class="task-form" id="taskForm">
+          <label class="sr-only" for="taskInput">輸入新的待辦事項</label>
+          <input id="taskInput" type="text" maxlength="160"
+            placeholder="輸入一項新任務，按 Enter 新增…" required>
+          <button class="primary-button" type="submit">＋ 新增任務</button>
+        </form>
+
+        <div class="task-toolbar">
+          <div class="filter-tabs">
+            <button class="filter-tab active" data-filter="all" type="button">
+              全部 <span id="allCount">0</span>
+            </button>
+            <button class="filter-tab" data-filter="active" type="button">
+              未完成 <span id="activeCount">0</span>
+            </button>
+            <button class="filter-tab" data-filter="done" type="button">
+              已完成 <span id="doneCount">0</span>
+            </button>
+          </div>
+          <button class="text-button danger-text" id="deleteSelected" type="button" disabled>
+            刪除勾選項目
+          </button>
+        </div>
+
+        <div class="task-list" id="taskList" aria-live="polite"></div>
+
+        <div class="empty-state" id="taskEmpty">
+          <div class="empty-icon">✦</div>
+          <h3>今天就從一件小事開始</h3>
+          <p>在上方輸入框新增你的第一項任務。</p>
+        </div>
+
+        <div class="section-divider"></div>
+
+        <div class="events-heading">
+          <div>
+            <p class="eyebrow">PLAN YOUR TIME</p>
+            <h2>今日行程</h2>
+          </div>
+          <button class="secondary-button" id="openEventModal" type="button">
+            ＋ 新增行程
+          </button>
+        </div>
+
+        <div class="event-list" id="eventList"></div>
+        <div class="event-empty" id="eventEmpty">
+          尚未建立行程。新增行程後，會同步顯示在左側時間軸。
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Daily Flow</span>
+      <span>讓每一天，都有自己的節奏。</span>
+    </footer>
+  </div>
+
+  <!-- 新增行程視窗 -->
+  <dialog class="modal" id="eventModal">
+    <form id="eventForm" class="modal-card">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">ADD TO YOUR DAY</p>
+          <h2>新增行程</h2>
+        </div>
+        <button class="close-button" id="closeEventModal" type="button">×</button>
+      </div>
+
+      <label for="eventTitle">行程名稱</label>
+      <input id="eventTitle" type="text" maxlength="100"
+        placeholder="例如：專案會議、閱讀時間" required>
+
+      <div class="time-fields">
+        <div>
+          <label for="eventStart">開始時間</label>
+          <input id="eventStart" type="time" value="09:00" required>
+        </div>
+        <div>
+          <label for="eventEnd">結束時間</label>
+          <input id="eventEnd" type="time" value="10:00" required>
+        </div>
+      </div>
+
+      <label for="eventNote">備註（選填）</label>
+      <textarea id="eventNote" rows="3"
+        placeholder="補充地點、準備事項或其他資訊…"></textarea>
+
+      <p class="form-error" id="eventError"></p>
+
+      <div class="modal-actions">
+        <button class="secondary-button" id="cancelEvent" type="button">取消</button>
+        <button class="primary-button" type="submit">儲存行程</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 刪除確認視窗 -->
+  <dialog class="confirm-modal" id="confirmModal">
+    <div class="confirm-card">
+      <div class="confirm-icon">!</div>
+      <h2 id="confirmTitle">確定要刪除嗎？</h2>
+      <p id="confirmMessage">刪除後將無法復原，請再次確認。</p>
+      <div class="modal-actions">
+        <button class="secondary-button" id="cancelConfirm" type="button">先不要</button>
+        <button class="primary-button danger-button" id="acceptConfirm" type="button">
+          確認刪除
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
