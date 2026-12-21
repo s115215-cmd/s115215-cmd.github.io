@@ -3,37 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Daily Flow｜每日生活管理</title>
+  <meta name="theme-color" content="#f7f7f0">
+  <title>Daily Flow｜數位與紙本生活手帳</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
-    <header class="header">
+
+    <header class="header no-print">
       <div>
         <h1>Daily Flow</h1>
-        <p>讓每一天，都有自己的節奏。</p>
+        <p>在數位世界規劃，在紙本世界書寫。</p>
       </div>
-      <div class="backup-actions">
+
+      <div class="header-actions">
+        <button id="printBtn" class="secondary-btn">列印今日手帳</button>
         <button id="exportBtn" class="secondary-btn">匯出備份</button>
         <button id="importBtn" class="secondary-btn">匯入還原</button>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
       </div>
     </header>
 
-    <nav class="main-tabs">
+    <nav class="main-tabs no-print">
       <button class="tab-btn active" data-page="plannerPage">每日規劃</button>
       <button class="tab-btn" data-page="habitPage">習慣追蹤</button>
+      <button class="tab-btn" data-page="journalPage">手帳與回顧</button>
     </nav>
 
+    <!-- 每日規劃 -->
     <section id="plannerPage">
-      <div class="date-panel">
+
+      <div class="date-panel no-print">
         <button id="prevDate" class="icon-btn">‹</button>
         <div id="dateScroller" class="date-scroller"></div>
         <button id="nextDate" class="icon-btn">›</button>
         <button id="todayBtn" class="secondary-btn">今天</button>
       </div>
 
+      <div class="print-heading">
+        <h1>Daily Flow</h1>
+        <p id="printDate"></p>
+      </div>
+
       <main class="main-grid">
+
         <section class="panel timeline-panel">
           <div class="panel-heading">
             <h2>每日時間軸</h2>
@@ -43,8 +56,11 @@
         </section>
 
         <aside class="side-column">
-          <section class="panel">
+
+          <!-- 行程 -->
+          <section class="panel no-print">
             <h2>新增行程</h2>
+
             <form id="eventForm">
               <label for="eventTitle">行程名稱</label>
               <input id="eventTitle" required placeholder="例如：讀書、運動">
@@ -61,7 +77,7 @@
               </div>
 
               <label for="eventNote">備註</label>
-              <textarea id="eventNote" rows="2" placeholder="行程備註（選填）"></textarea>
+              <textarea id="eventNote" rows="2" placeholder="行程備註"></textarea>
 
               <label for="eventRepeat">重複方式</label>
               <select id="eventRepeat">
@@ -72,9 +88,10 @@
               <div id="repeatOptions" hidden>
                 <label for="repeatEndMode">重複結束方式</label>
                 <select id="repeatEndMode">
-                  <option value="never">永久重複，直到手動取消</option>
+                  <option value="never">永久重複</option>
                   <option value="date">設定結束日期</option>
                 </select>
+
                 <label for="repeatEndDate">結束日期</label>
                 <input id="repeatEndDate" type="date" disabled>
               </div>
@@ -83,41 +100,60 @@
             </form>
           </section>
 
+          <!-- 待辦 -->
           <section class="panel">
             <h2>今日待辦</h2>
-            <form id="taskForm" class="inline-form">
+
+            <form id="taskForm" class="inline-form no-print">
               <input id="taskInput" placeholder="輸入待辦事項..." required>
               <button class="primary-btn" type="submit">新增</button>
             </form>
-            <div class="task-toolbar">
-              <span>勾選左側方框以選取刪除項目</span>
+
+            <div class="task-toolbar no-print">
+              <span>勾選左側方框以選取刪除</span>
               <button id="deleteTasksBtn" class="danger-btn">刪除選取項目</button>
             </div>
+
             <ul id="taskList" class="task-list"></ul>
           </section>
 
-          <section class="panel pomodoro-panel">
+          <!-- 每日筆記 -->
+          <section class="panel journal-preview">
+            <h2>今日隨手記</h2>
+            <p class="section-hint">不必是待辦事項，也可以只是想記下來的事。</p>
+            <textarea id="dailyNote" rows="6" placeholder="今天有什麼想法、靈感或值得記錄的事情？"></textarea>
+            <p class="save-status" id="noteSaveStatus">自動儲存</p>
+          </section>
+
+          <!-- 番茄鐘 -->
+          <section class="panel pomodoro-panel no-print">
             <h2>番茄鐘專注</h2>
             <div id="pomodoroMode" class="pomodoro-mode">準備專注</div>
             <div id="pomodoroTimer" class="pomodoro-timer">25:00</div>
+
             <div class="pomodoro-buttons">
               <button id="pomodoroStart" class="primary-btn">開始</button>
               <button id="pomodoroStop" class="danger-btn">停止</button>
             </div>
-            <p>累積專注時間：<strong id="focusTotal">0 分鐘</strong></p>
-            <p class="small-note">專注 25 分鐘後休息 5 分鐘，休息結束會自動開始下一輪。</p>
+
+            <p>今日累積專注：<strong id="focusTotal">0 分鐘</strong></p>
+            <p class="small-note">專注 25 分鐘後休息 5 分鐘，休息結束自動開始下一輪。</p>
           </section>
+
         </aside>
       </main>
     </section>
 
+    <!-- 習慣追蹤 -->
     <section id="habitPage" class="habit-page" hidden>
       <section class="panel">
+
         <div class="habit-header">
           <div>
             <h2>習慣追蹤</h2>
             <p>每天一點點，累積成自己的好習慣。</p>
           </div>
+
           <div class="habit-date-controls">
             <button id="habitPrevDay" class="icon-btn">‹</button>
             <strong id="habitDateText"></strong>
@@ -128,7 +164,7 @@
 
         <div class="habit-summary">
           <div class="summary-card">
-            <span>今日完成</span>
+            <span>當日完成</span>
             <strong id="habitCompleted">0</strong>
           </div>
           <div class="summary-card">
@@ -141,7 +177,7 @@
           </div>
         </div>
 
-        <form id="habitForm" class="habit-form">
+        <form id="habitForm" class="habit-form no-print">
           <input id="habitName" placeholder="新增一個想培養的習慣..." required>
           <input id="habitDescription" placeholder="備註（選填）">
           <button class="primary-btn" type="submit">新增習慣</button>
@@ -151,9 +187,59 @@
       </section>
     </section>
 
-    <footer>
-      <p>Daily Flow · 你的每日生活管理空間</p>
+    <!-- 手帳與回顧 -->
+    <section id="journalPage" class="journal-page" hidden>
+      <section class="panel">
+
+        <div class="journal-header">
+          <div>
+            <h2>每日手帳與回顧</h2>
+            <p>把生活留下來，而不只是把事情完成。</p>
+          </div>
+
+          <div class="journal-date-controls">
+            <button id="journalPrevDay" class="icon-btn">‹</button>
+            <strong id="journalDateText"></strong>
+            <button id="journalNextDay" class="icon-btn">›</button>
+            <button id="journalTodayBtn" class="secondary-btn">今天</button>
+          </div>
+        </div>
+
+        <div class="journal-writing-grid">
+          <div class="writing-section">
+            <label for="journalHighlight">今天最值得記住的事情</label>
+            <textarea id="journalHighlight" rows="4" placeholder="今天發生了什麼？"></textarea>
+          </div>
+
+          <div class="writing-section">
+            <label for="journalGratitude">今天感謝的事情</label>
+            <textarea id="journalGratitude" rows="4" placeholder="可以是一件很小的事。"></textarea>
+          </div>
+
+          <div class="writing-section">
+            <label for="journalReflection">今天的心得與反思</label>
+            <textarea id="journalReflection" rows="5" placeholder="今天有哪些收穫？有什麼想調整？"></textarea>
+          </div>
+
+          <div class="writing-section">
+            <label for="journalTomorrow">明天想完成的事情</label>
+            <textarea id="journalTomorrow" rows="4" placeholder="明天最想優先完成什麼？"></textarea>
+          </div>
+        </div>
+
+        <p class="save-status" id="journalSaveStatus">內容會自動儲存</p>
+
+        <div class="journal-actions no-print">
+          <button id="journalPrintBtn" class="primary-btn">列印這一天</button>
+        </div>
+
+      </section>
+    </section>
+
+    <footer class="no-print">
+      <p>Daily Flow · 讓生活有安排，也保留自由。</p>
     </footer>
+
   </div>
 
   <script src="script.js"></script>
