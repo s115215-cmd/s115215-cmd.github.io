@@ -5,8 +5,8 @@
 
 body {
   margin: 0;
-  background: #f5f6fa;
-  color: #303443;
+  background: #F3F6F0;
+  color: #39483C;
   font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
 
@@ -20,24 +20,30 @@ button {
   border: 0;
   border-radius: 9px;
   padding: 10px 15px;
-  background: #6574d9;
+  background: #8EAD8C;
   color: white;
   cursor: pointer;
-  transition: opacity .2s;
+  transition: all .2s;
 }
 
 button:hover {
-  opacity: .85;
+  background: #789879;
 }
 
 input,
 textarea {
   width: 100%;
-  border: 1px solid #dfe2eb;
+  border: 1px solid #DCE6D9;
   border-radius: 8px;
   padding: 10px;
-  background: white;
-  color: #303443;
+  background: #FFFFFF;
+  color: #39483C;
+}
+
+input:focus,
+textarea:focus {
+  outline: 2px solid #C9DDCA;
+  border-color: #8EAD8C;
 }
 
 textarea {
@@ -61,11 +67,12 @@ textarea {
 h1 {
   margin: 0 0 6px;
   font-size: 28px;
+  color: #526B55;
 }
 
 .topbar p {
   margin: 0;
-  color: #85899a;
+  color: #91A18F;
 }
 
 .backup-actions {
@@ -74,29 +81,38 @@ h1 {
 }
 
 .secondary {
-  background: #e8eaf8;
-  color: #5361bb;
+  background: #E4EDE1;
+  color: #607B60;
+}
+
+.secondary:hover {
+  background: #D4E3D1;
 }
 
 .date-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: white;
+  background: #FFFFFF;
   padding: 14px;
   border-radius: 14px;
   margin-bottom: 20px;
-  box-shadow: 0 3px 14px #252b4d0a;
+  box-shadow: 0 3px 14px #50634D0A;
 }
 
 .date-bar strong {
   margin-right: 10px;
+  color: #526B55;
 }
 
 .today-btn {
   padding: 7px 12px;
-  background: #eef0fc;
-  color: #5361bb;
+  background: #EAF2E9;
+  color: #607B60;
+}
+
+.today-btn:hover {
+  background: #DCE9D9;
 }
 
 .layout {
@@ -109,14 +125,15 @@ h1 {
 .panel {
   min-width: 0;
   padding: 22px;
-  background: white;
+  background: #FFFFFF;
   border-radius: 15px;
-  box-shadow: 0 3px 14px #252b4d0a;
+  box-shadow: 0 3px 14px #50634D0A;
 }
 
 h2 {
   margin: 0 0 18px;
   font-size: 19px;
+  color: #607B60;
 }
 
 /* 時間軸 */
@@ -125,13 +142,13 @@ h2 {
   height: 1440px;
   margin-top: 10px;
   margin-left: 48px;
-  border-left: 1px solid #e7e9f0;
+  border-left: 1px solid #DCE6D9;
   background: repeating-linear-gradient(
     to bottom,
     transparent 0,
     transparent 59px,
-    #edf0f5 59px,
-    #edf0f5 60px
+    #EDF2EA 59px,
+    #EDF2EA 60px
   );
 }
 
@@ -141,7 +158,7 @@ h2 {
   width: 40px;
   top: -9px;
   text-align: right;
-  color: #9297a7;
+  color: #91A18F;
   font-size: 12px;
 }
 
@@ -150,7 +167,7 @@ h2 {
   left: 0;
   right: 0;
   height: 1px;
-  background: #edf0f5;
+  background: #EDF2EA;
 }
 
 .timeline-event {
@@ -159,10 +176,10 @@ h2 {
   right: 8px;
   overflow: hidden;
   padding: 6px 9px;
-  border-left: 4px solid #6574d9;
+  border-left: 4px solid #8EAD8C;
   border-radius: 6px;
-  background: #edf0ff;
-  color: #4654a9;
+  background: #EAF2E9;
+  color: #526B55;
   font-size: 12px;
   z-index: 2;
 }
@@ -193,12 +210,16 @@ h2 {
   align-items: center;
   gap: 8px;
   margin-bottom: 12px;
-  color: #85899a;
+  color: #91A18F;
   font-size: 13px;
 }
 
 .danger {
-  background: #e66b76;
+  background: #C98787;
+}
+
+.danger:hover {
+  background: #B87373;
 }
 
 .task-list {
@@ -212,12 +233,12 @@ h2 {
   align-items: center;
   gap: 9px;
   padding: 12px 4px;
-  border-bottom: 1px solid #f0f1f5;
+  border-bottom: 1px solid #EDF2EA;
 }
 
 .task-item input[type="checkbox"] {
   width: auto;
-  accent-color: #6574d9;
+  accent-color: #8EAD8C;
 }
 
 .task-item .task-done {
@@ -234,20 +255,20 @@ h2 {
 }
 
 .task-text.done {
-  color: #a4a8b4;
+  color: #A8B4A5;
   text-decoration: line-through;
 }
 
 .empty {
   padding: 18px 0;
-  color: #a0a4b1;
+  color: #A8B4A5;
   text-align: center;
   font-size: 14px;
 }
 
 hr {
   border: 0;
-  border-top: 1px solid #edf0f5;
+  border-top: 1px solid #E8EEE5;
   margin: 24px 0;
 }
 
@@ -260,7 +281,7 @@ hr {
 .event-form label {
   display: grid;
   gap: 7px;
-  color: #656a7a;
+  color: #718572;
   font-size: 13px;
 }
 
@@ -281,25 +302,26 @@ hr {
   gap: 12px;
   padding: 12px;
   margin-bottom: 9px;
-  background: #f7f8fc;
+  background: #F3F7F0;
   border-radius: 9px;
 }
 
 .event-card strong {
   display: block;
   margin-bottom: 5px;
+  color: #526B55;
 }
 
 .event-card p {
   margin: 5px 0 0;
-  color: #85899a;
+  color: #91A18F;
   font-size: 13px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .event-time {
-  color: #6574d9;
+  color: #789879;
   font-size: 12px;
   white-space: nowrap;
 }
@@ -307,16 +329,20 @@ hr {
 .event-card button {
   align-self: center;
   padding: 6px 9px;
-  background: #fcebed;
-  color: #cf5966;
+  background: #F4E6E3;
+  color: #A66F68;
   font-size: 12px;
+}
+
+.event-card button:hover {
+  background: #EED7D2;
 }
 
 /* 頁尾 */
 footer {
   padding: 20px 0 0;
   text-align: center;
-  color: #a0a4b1;
+  color: #A8B4A5;
   font-size: 12px;
 }
 
