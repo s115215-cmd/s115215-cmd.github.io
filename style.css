@@ -1,3 +1,4 @@
+
 * {
   box-sizing: border-box;
 }
@@ -9,7 +10,9 @@ body {
   font-family: "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
 
-button, input, textarea {
+button,
+input,
+textarea {
   font: inherit;
 }
 
@@ -27,7 +30,8 @@ button:hover {
   opacity: .85;
 }
 
-input, textarea {
+input,
+textarea {
   width: 100%;
   border: 1px solid #dfe2eb;
   border-radius: 8px;
@@ -115,10 +119,12 @@ h2 {
   font-size: 19px;
 }
 
+/* 時間軸 */
 .timeline {
   position: relative;
   height: 1440px;
   margin-top: 10px;
+  margin-left: 48px;
   border-left: 1px solid #e7e9f0;
   background: repeating-linear-gradient(
     to bottom,
@@ -131,8 +137,8 @@ h2 {
 
 .hour-label {
   position: absolute;
-  left: -52px;
-  width: 42px;
+  left: -48px;
+  width: 40px;
   top: -9px;
   text-align: right;
   color: #9297a7;
@@ -170,6 +176,7 @@ h2 {
   margin-top: 2px;
 }
 
+/* 待辦事項 */
 .add-form {
   display: flex;
   gap: 8px;
@@ -244,6 +251,7 @@ hr {
   margin: 24px 0;
 }
 
+/* 新增行程 */
 .event-form {
   display: grid;
   gap: 13px;
@@ -304,6 +312,7 @@ hr {
   font-size: 12px;
 }
 
+/* 頁尾 */
 footer {
   padding: 20px 0 0;
   text-align: center;
@@ -311,6 +320,7 @@ footer {
   font-size: 12px;
 }
 
+/* 手機版 */
 @media (max-width: 760px) {
   .app {
     padding: 18px 12px;
