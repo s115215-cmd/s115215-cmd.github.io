@@ -1,91 +1,166 @@
+
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#F3F6F0">
   <title>我的每日時間管理</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="app">
+
     <header class="topbar">
       <div>
         <h1>我的每日計畫</h1>
         <p>把時間留給重要的事情。</p>
       </div>
+
       <div class="backup-actions">
         <button id="exportBtn" class="secondary">匯出備份</button>
         <button id="importBtn" class="secondary">匯入還原</button>
-        <input id="importFile" type="file" accept=".json,application/json" hidden>
+        <input
+          id="importFile"
+          type="file"
+          accept=".json,application/json"
+          hidden
+        >
       </div>
     </header>
 
     <section class="date-bar">
       <button id="prevDay">← 前一天</button>
-      <div>
+
+      <div class="date-center">
         <strong id="dateLabel"></strong>
         <button id="todayBtn" class="today-btn">今天</button>
       </div>
+
       <button id="nextDay">後一天 →</button>
     </section>
 
     <main class="layout">
+
+      <!-- 左側時間軸 -->
       <section class="panel timeline-panel">
         <h2>每日時間軸</h2>
         <div id="timeline" class="timeline"></div>
       </section>
 
+      <!-- 右側功能 -->
       <section class="panel tasks-panel">
-        <h2>待辦事項</h2>
 
-        <form id="taskForm" class="add-form">
-          <input id="taskInput" type="text" placeholder="輸入新的待辦事項..." required>
-          <button type="submit">新增</button>
-        </form>
+        <!-- 番茄鐘 -->
+        <section class="pomodoro">
+          <div class="pomodoro-heading">
+            <span class="pomodoro-leaf">🌿</span>
+            <div>
+              <h2>番茄鐘專注</h2>
+              <p>專心一件事，慢慢完成今天的目標。</p>
+            </div>
+          </div>
 
-        <div class="task-toolbar">
-          <span id="taskCount">0 項待辦</span>
-          <button id="deleteTasksBtn" class="danger">刪除勾選項目</button>
-        </div>
+          <div id="pomodoroPhase" class="pomodoro-phase">
+            準備開始
+          </div>
 
-        <ul id="taskList" class="task-list"></ul>
+          <div id="pomodoroTimer" class="pomodoro-timer">
+            25:00
+          </div>
+
+          <div class="pomodoro-progress">
+            <div id="pomodoroProgress"></div>
+          </div>
+
+          <div class="pomodoro-buttons">
+            <button id="pomodoroStart">開始 / 繼續</button>
+            <button id="pomodoroStop" class="pomodoro-stop">停止</button>
+          </div>
+
+          <div class="pomodoro-total">
+            今日累積專注時間
+            <strong id="pomodoroTotal">00:00:00</strong>
+          </div>
+        </section>
+
+        <!-- 待辦事項 -->
+        <section class="task-section">
+          <h2>待辦事項</h2>
+
+          <form id="taskForm" class="add-form">
+            <input
+              id="taskInput"
+              type="text"
+              placeholder="輸入新的待辦事項..."
+              required
+            >
+            <button type="submit">新增</button>
+          </form>
+
+          <div class="task-toolbar">
+            <span id="taskCount">0 項待辦</span>
+            <button id="deleteTasksBtn" class="danger">
+              刪除勾選項目
+            </button>
+          </div>
+
+          <ul id="taskList" class="task-list"></ul>
+        </section>
 
         <hr>
 
-        <h2>新增行程</h2>
-        <form id="eventForm" class="event-form">
-          <label>
-            行程名稱
-            <input id="eventTitle" type="text" placeholder="例如：讀書、運動" required>
-          </label>
+        <!-- 新增行程 -->
+        <section class="event-section">
+          <h2>新增行程</h2>
 
-          <div class="time-inputs">
+          <form id="eventForm" class="event-form">
+
             <label>
-              開始時間
-              <input id="eventStart" type="time" value="09:00" required>
+              行程名稱
+              <input
+                id="eventTitle"
+                type="text"
+                placeholder="例如：讀書、運動"
+                required
+              >
             </label>
+
+            <div class="time-inputs">
+              <label>
+                開始時間
+                <input id="eventStart" type="time" value="09:00" required>
+              </label>
+
+              <label>
+                結束時間
+                <input id="eventEnd" type="time" value="10:00" required>
+              </label>
+            </div>
+
             <label>
-              結束時間
-              <input id="eventEnd" type="time" value="10:00" required>
+              備註
+              <textarea
+                id="eventNote"
+                rows="2"
+                placeholder="可填寫行程備註"
+              ></textarea>
             </label>
-          </div>
 
-          <label>
-            備註
-            <textarea id="eventNote" rows="2" placeholder="可填寫行程備註"></textarea>
-          </label>
+            <button type="submit">新增行程</button>
+          </form>
 
-          <button type="submit">新增行程</button>
-        </form>
+          <h2 class="event-heading">當日行程</h2>
+          <div id="eventList" class="event-list"></div>
+        </section>
 
-        <h2 class="event-heading">當日行程</h2>
-        <div id="eventList" class="event-list"></div>
       </section>
     </main>
 
     <footer>
       <span id="saveStatus">資料會自動儲存在此瀏覽器</span>
     </footer>
+
   </div>
 
   <script src="script.js"></script>
