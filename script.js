@@ -1,745 +1,835 @@
-
 "use strict";
 
-// ========================================
-// 基本設定
-// ========================================
+/* =========================
+   資料與基本設定
+========================= */
 
 const STORAGE_KEY = "daily-flow-v1";
-const POMO_KEY = "daily-flow-pomodoro-v1";
+const POMODORO_KEY = "daily-flow-pomodoro-v1";
 
-const FOCUS_TIME = 25 * 60 * 1000;
-const BREAK_TIME = 5 * 60 * 1000;
+const $ = (id) => document.getElementById(id);
 
-let selectedDate = getDateKey(new Date());
+const todayString = () => {
+  const d = new Date();
+  return formatDate(d);
+};
 
-// ========================================
-// 日期工具
-// ========================================
-
-function getDateKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
+function formatDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
+  return `${y}-${m}-${day}`;
 }
 
-function getDateLabel(dateKey) {
-  const date = new Date(dateKey + "T00:00:00");
+function parseDate(value) {
+  const [y, m, d] = value.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
 
-  return date.toLocaleDateString("zh-TW", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-    weekday: "long"
-  });
+function addDays(value, amount) {
+  const d = parseDate(value);
+  d.setDate(d.getDate() + amount);
+  return formatDate(d);
 }
 
 function createId() {
   return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-// ========================================
-// 一般資料儲存
-// ========================================
-
-function loadData() {
+function safeRead(key, fallback) {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-
-    if (!saved) {
-      return { tasks: [], events: [] };
-    }
-
-    const parsed = JSON.parse(saved);
-
-    return {
-      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-      events: Array.isArray(parsed.events) ? parsed.events : []
-    };
-  } catch (error) {
-    console.error("讀取資料失敗：", error);
-    return { tasks: [], events: [] };
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
   }
 }
-
-let data = loadData();
 
 function saveData() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-
-    const status = document.getElementById("saveStatus");
-    if (status) {
-      status.textContent = "已自動儲存 ✓";
-    }
-  } catch (error) {
-    alert("儲存失敗，請檢查瀏覽器儲存空間。");
-    console.error(error);
-  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
 }
 
-// ========================================
-// 畫面總更新
-// ========================================
+let data = safeRead(STORAGE_KEY, {
+  tasks: {},
+  events: []
+});
 
-function renderAll() {
-  renderDate();
-  renderTasks();
-  renderEvents();
-  renderTimeline();
+if (!data || typeof data !== "object") {
+  data = { tasks: {}, events: [] };
 }
 
-function renderDate() {
-  document.getElementById("dateLabel").textContent =
-    getDateLabel(selectedDate);
+if (!data.tasks || typeof data.tasks !== "object") {
+  data.tasks = {};
 }
 
-// ========================================
-// 待辦事項
-// ========================================
-
-function getTodayTasks() {
-  return data.tasks.filter(task => task.date === selectedDate);
+if (!Array.isArray(data.events)) {
+  data.events = [];
 }
 
-function renderTasks() {
-  const list = document.getElementById("taskList");
-  const tasks = getTodayTasks();
+let selectedDate = todayString();
 
-  list.innerHTML = "";
+/* =========================
+   日期卷軸
+========================= */
 
-  const unfinished = tasks.filter(task => !task.done).length;
+function renderDateScroller() {
+  const scroller = $("dateScroller");
+  scroller.innerHTML = "";
 
-  document.getElementById("taskCount").textContent =
-    `${unfinished} 項未完成`;
+  // 顯示選取日期前後各 7 天
+  for (let offset = -7; offset <= 7; offset++) {
+    const date = addDays(selectedDate, offset);
+    const d = parseDate(date);
 
-  if (tasks.length === 0) {
-    list.innerHTML =
-      '<li class="empty">今天還沒有待辦事項</li>';
-    return;
-  }
+    const button = document.createElement("button");
+    button.className = "date-item";
 
-  tasks.forEach(task => {
-    const li = document.createElement("li");
-    li.className = "task-item";
+    if (date === selectedDate) button.classList.add("active");
+    if (date === todayString()) button.classList.add("today");
 
-    // 完成 checkbox
-    const doneCheckbox = document.createElement("input");
-    doneCheckbox.type = "checkbox";
-    doneCheckbox.className = "task-done";
-    doneCheckbox.checked = !!task.done;
-    doneCheckbox.title = "標記完成";
+    const dayNames = ["日", "一", "二", "三", "四", "五", "六"];
 
-    doneCheckbox.addEventListener("change", () => {
-      task.done = doneCheckbox.checked;
-      saveData();
-      renderTasks();
+    button.innerHTML = `
+      <span class="day-name">${dayNames[d.getDay()]}</span>
+      <span class="day-number">${d.getDate()}</span>
+    `;
+
+    button.addEventListener("click", () => {
+      selectedDate = date;
+      renderAll();
     });
 
-    // 任務文字
-    const text = document.createElement("span");
-    text.className = "task-text" + (task.done ? " done" : "");
-    text.textContent = task.title;
+    scroller.appendChild(button);
+  }
 
-    // 刪除選取 checkbox
-    const selectCheckbox = document.createElement("input");
-    selectCheckbox.type = "checkbox";
-    selectCheckbox.className = "task-select";
-    selectCheckbox.title = "選取以刪除";
+  const active = scroller.querySelector(".active");
+  if (active) {
+    active.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center"
+    });
+  }
 
-    li.append(doneCheckbox, text, selectCheckbox);
-    list.appendChild(li);
-  });
+  const d = parseDate(selectedDate);
+
+  $("selectedDateTitle").textContent =
+    selectedDate === todayString() ? "今日行程" : "日期行程";
+
+  $("selectedDateText").textContent =
+    `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日`;
 }
 
-// 新增待辦
-document.getElementById("taskForm").addEventListener("submit", event => {
-  event.preventDefault();
-
-  const input = document.getElementById("taskInput");
-  const title = input.value.trim();
-
-  if (!title) return;
-
-  data.tasks.push({
-    id: createId(),
-    date: selectedDate,
-    title,
-    done: false
-  });
-
-  input.value = "";
-
-  saveData();
-  renderTasks();
+$("prevDay").addEventListener("click", () => {
+  selectedDate = addDays(selectedDate, -1);
+  renderAll();
 });
 
-// 批次刪除待辦
-document.getElementById("deleteTasksBtn").addEventListener("click", () => {
-  const selectedIds = new Set();
+$("nextDay").addEventListener("click", () => {
+  selectedDate = addDays(selectedDate, 1);
+  renderAll();
+});
 
-  document.querySelectorAll(".task-item").forEach(item => {
-    const checkbox = item.querySelector(".task-select");
+$("todayBtn").addEventListener("click", () => {
+  selectedDate = todayString();
+  renderAll();
+});
 
-    if (checkbox && checkbox.checked) {
-      const index = [...item.parentElement.children].indexOf(item);
-      const task = getTodayTasks()[index];
+/* =========================
+   每週重複行程
+========================= */
 
-      if (task) {
-        selectedIds.add(task.id);
+// 取得指定日期應該顯示的行程
+function getEventsForDate(date) {
+  const target = parseDate(date);
+  const targetDay = target.getDay();
+
+  const result = [];
+
+  for (const event of data.events) {
+    if (!event || !event.id) continue;
+
+    // 一般單次行程
+    if (!event.repeat) {
+      if (event.date === date) {
+        result.push({
+          ...event,
+          occurrenceDate: date,
+          series: false
+        });
+      }
+      continue;
+    }
+
+    // 每週重複行程
+    const startDate = event.date;
+    if (!startDate || date < startDate) continue;
+
+    // 星期必須相同
+    const startDay = parseDate(startDate).getDay();
+    if (targetDay !== startDay) continue;
+
+    // 如果有設定結束日期，超過就不顯示
+    if (event.repeatEndMode === "date") {
+      if (event.repeatEndDate && date > event.repeatEndDate) {
+        continue;
       }
     }
-  });
 
-  if (selectedIds.size === 0) {
-    alert("請先勾選要刪除的待辦事項。");
-    return;
+    result.push({
+      ...event,
+      occurrenceDate: date,
+      series: true
+    });
   }
 
-  if (!confirm(`確定要刪除選取的 ${selectedIds.size} 項待辦事項嗎？`)) {
-    return;
-  }
-
-  data.tasks = data.tasks.filter(task => !selectedIds.has(task.id));
-
-  saveData();
-  renderTasks();
-});
-
-// ========================================
-// 行程管理
-// ========================================
-
-function getTodayEvents() {
-  return data.events
-    .filter(item => item.date === selectedDate)
-    .sort((a, b) => a.start.localeCompare(b.start));
+  return result.sort((a, b) =>
+    a.start.localeCompare(b.start)
+  );
 }
 
-// 新增行程
-document.getElementById("eventForm").addEventListener("submit", event => {
-  event.preventDefault();
+// 每週行程建立時，不會複製成大量資料。
+// 系統會依照日期自動計算是否應該顯示。
 
-  const title = document.getElementById("eventTitle").value.trim();
-  const start = document.getElementById("eventStart").value;
-  const end = document.getElementById("eventEnd").value;
-  const note = document.getElementById("eventNote").value.trim();
+/* =========================
+   新增行程
+========================= */
 
-  if (!title || !start || !end) return;
+$("eventRepeat").addEventListener("change", () => {
+  $("repeatOptions").hidden = !$("eventRepeat").checked;
+});
+
+$("repeatEndMode").addEventListener("change", () => {
+  $("repeatEndDateWrap").hidden =
+    $("repeatEndMode").value !== "date";
+});
+
+$("eventForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  const title = $("eventTitle").value.trim();
+  const start = $("eventStart").value;
+  const end = $("eventEnd").value;
+  const note = $("eventNote").value.trim();
+  const repeat = $("eventRepeat").checked;
+  const repeatEndMode = $("repeatEndMode").value;
+  const repeatEndDate = $("repeatEndDate").value;
+
+  if (!title || !start || !end) {
+    alert("請填寫行程名稱及時間。");
+    return;
+  }
 
   if (end <= start) {
     alert("結束時間必須晚於開始時間。");
     return;
   }
 
-  data.events.push({
+  if (repeat && repeatEndMode === "date") {
+    if (!repeatEndDate) {
+      alert("請設定重複行程的結束日期。");
+      return;
+    }
+
+    if (repeatEndDate < selectedDate) {
+      alert("結束日期不能早於行程開始日期。");
+      return;
+    }
+  }
+
+  const newEvent = {
     id: createId(),
-    date: selectedDate,
     title,
+    date: selectedDate,
     start,
     end,
-    note
-  });
+    note,
+    repeat,
+    repeatEndMode: repeat ? repeatEndMode : null,
+    repeatEndDate:
+      repeat && repeatEndMode === "date"
+        ? repeatEndDate
+        : null
+  };
 
-  document.getElementById("eventForm").reset();
-  document.getElementById("eventStart").value = "09:00";
-  document.getElementById("eventEnd").value = "10:00";
-
+  data.events.push(newEvent);
   saveData();
-  renderEvents();
-  renderTimeline();
+
+  $("eventForm").reset();
+  $("eventStart").value = "09:00";
+  $("eventEnd").value = "10:00";
+  $("repeatOptions").hidden = true;
+  $("repeatEndDateWrap").hidden = true;
+
+  renderAll();
 });
 
-// 顯示行程
-function renderEvents() {
-  const list = document.getElementById("eventList");
-  const events = getTodayEvents();
+/* =========================
+   編輯與刪除行程
+========================= */
 
-  list.innerHTML = "";
+function editEvent(eventId) {
+  const event = data.events.find((item) => item.id === eventId);
+  if (!event) return;
 
-  if (events.length === 0) {
-    list.innerHTML =
-      '<div class="empty">今天還沒有安排行程</div>';
+  const title = prompt("修改行程名稱：", event.title);
+  if (title === null) return;
+
+  const newTitle = title.trim();
+  if (!newTitle) {
+    alert("行程名稱不能空白。");
     return;
   }
 
-  events.forEach(item => {
-    const card = document.createElement("div");
-    card.className = "event-card";
+  const start = prompt("修改開始時間（例如 09:00）：", event.start);
+  if (start === null) return;
 
-    const content = document.createElement("div");
+  const end = prompt("修改結束時間（例如 10:00）：", event.end);
+  if (end === null) return;
 
-    const title = document.createElement("strong");
-    title.textContent = item.title;
+  if (!/^\d{2}:\d{2}$/.test(start) ||
+      !/^\d{2}:\d{2}$/.test(end) ||
+      end <= start) {
+    alert("時間格式不正確，或結束時間沒有晚於開始時間。");
+    return;
+  }
 
-    const time = document.createElement("span");
-    time.className = "event-time";
-    time.textContent = `${item.start}－${item.end}`;
+  const note = prompt("修改備註：", event.note || "");
+  if (note === null) return;
 
-    content.append(title, time);
+  const scope = event.repeat
+    ? prompt(
+        "輸入 1：只修改這一天\n輸入 2：修改整個重複系列",
+        "2"
+      )
+    : "2";
 
-    if (item.note) {
-      const note = document.createElement("p");
-      note.textContent = item.note;
-      content.appendChild(note);
-    }
+  if (scope === null) return;
 
-    const deleteBtn = document.createElement("button");
-    deleteBtn.textContent = "刪除";
+  if (event.repeat && scope === "1") {
+    // 建立當天的單次例外行程
+    const occurrenceDate = selectedDate;
 
-    deleteBtn.addEventListener("click", () => {
-      if (!confirm(`確定刪除「${item.title}」這個行程嗎？`)) {
-        return;
-      }
-
-      data.events = data.events.filter(
-        event => event.id !== item.id
-      );
-
-      saveData();
-      renderEvents();
-      renderTimeline();
+    data.events.push({
+      id: createId(),
+      title: newTitle,
+      date: occurrenceDate,
+      start,
+      end,
+      note,
+      repeat: false
     });
 
-    card.append(content, deleteBtn);
-    list.appendChild(card);
+    saveData();
+    renderAll();
+    return;
+  }
+
+  event.title = newTitle;
+  event.start = start;
+  event.end = end;
+  event.note = note;
+
+  saveData();
+  renderAll();
+}
+
+function deleteEvent(eventId) {
+  const event = data.events.find((item) => item.id === eventId);
+  if (!event) return;
+
+  if (event.repeat) {
+    const choice = prompt(
+      "刪除方式：\n1：只刪除這一天的行程\n2：停止整個重複系列",
+      "1"
+    );
+
+    if (choice === null) return;
+
+    if (choice === "1") {
+      // 將該日標記為取消，不影響其他星期
+      event.exceptions = Array.isArray(event.exceptions)
+        ? event.exceptions
+        : [];
+
+      if (!event.exceptions.includes(selectedDate)) {
+        event.exceptions.push(selectedDate);
+      }
+    } else if (choice === "2") {
+      if (!confirm("確定停止整個每週重複系列嗎？")) return;
+
+      data.events = data.events.filter(
+        (item) => item.id !== eventId
+      );
+    } else {
+      return;
+    }
+  } else {
+    if (!confirm("確定刪除這個行程嗎？")) return;
+
+    data.events = data.events.filter(
+      (item) => item.id !== eventId
+    );
+  }
+
+  saveData();
+  renderAll();
+}
+
+/* =========================
+   行程列表
+========================= */
+
+function renderEventList() {
+  const events = getEventsForDate(selectedDate);
+  const list = $("eventList");
+
+  list.innerHTML = "";
+  $("eventCount").textContent = `${events.length} 項`;
+
+  if (events.length === 0) {
+    list.innerHTML =
+      '<div class="empty-message">今天還沒有安排行程。</div>';
+    return;
+  }
+
+  events.forEach((event) => {
+    // 被取消的單日例外不顯示
+    if (
+      event.series &&
+      Array.isArray(event.exceptions) &&
+      event.exceptions.includes(selectedDate)
+    ) {
+      return;
+    }
+
+    const item = document.createElement("div");
+    item.className = "event-item";
+
+    const info = document.createElement("div");
+    info.className = "event-info";
+
+    const title = document.createElement("strong");
+    title.textContent = event.title;
+
+    const time = document.createElement("small");
+    time.textContent =
+      `${event.start} – ${event.end}` +
+      (event.series ? " · 每週重複" : "");
+
+    const note = document.createElement("small");
+    note.textContent = event.note || "";
+
+    info.append(title, time, note);
+
+    const actions = document.createElement("div");
+    actions.className = "event-actions";
+
+    const edit = document.createElement("button");
+    edit.textContent = "編輯";
+    edit.addEventListener("click", () => editEvent(event.id));
+
+    const del = document.createElement("button");
+    del.textContent = "刪除";
+    del.className = "delete-btn";
+    del.addEventListener("click", () => deleteEvent(event.id));
+
+    actions.append(edit, del);
+    item.append(info, actions);
+    list.appendChild(item);
   });
 }
 
-// ========================================
-// 全天時間軸
-// ========================================
+/* =========================
+   時間軸
+========================= */
 
 function renderTimeline() {
-  const timeline = document.getElementById("timeline");
+  const timeline = $("timeline");
   timeline.innerHTML = "";
 
-  // 00:00 至 23:00
   for (let hour = 0; hour < 24; hour++) {
-    const label = document.createElement("div");
+    const row = document.createElement("div");
+    row.className = "timeline-hour";
 
+    const label = document.createElement("span");
     label.className = "hour-label";
-    label.style.top = `${hour * 60}px`;
+    label.textContent = `${String(hour).padStart(2, "0")}:00`;
 
-    label.textContent =
-      `${String(hour).padStart(2, "0")}:00`;
-
-    timeline.appendChild(label);
+    row.appendChild(label);
+    timeline.appendChild(row);
   }
 
-  // 顯示當日行程
-  getTodayEvents().forEach(item => {
-    const [startHour, startMinute] =
-      item.start.split(":").map(Number);
+  const events = getEventsForDate(selectedDate).filter((event) => {
+    return !(
+      event.series &&
+      Array.isArray(event.exceptions) &&
+      event.exceptions.includes(selectedDate)
+    );
+  });
 
-    const [endHour, endMinute] =
-      item.end.split(":").map(Number);
+  events.forEach((event) => {
+    const [startHour, startMinute] = event.start.split(":").map(Number);
+    const [endHour, endMinute] = event.end.split(":").map(Number);
 
     const startMinutes = startHour * 60 + startMinute;
     const endMinutes = endHour * 60 + endMinute;
-    const duration = endMinutes - startMinutes;
 
     const block = document.createElement("div");
     block.className = "timeline-event";
 
     block.style.top = `${startMinutes}px`;
-    block.style.height = `${Math.max(duration, 24)}px`;
+    block.style.height = `${Math.max(24, endMinutes - startMinutes)}px`;
 
     const title = document.createElement("strong");
-    title.textContent = item.title;
+    title.textContent = event.title;
 
-    const time = document.createElement("span");
-    time.textContent = `${item.start}－${item.end}`;
+    const time = document.createElement("small");
+    time.textContent = `${event.start}–${event.end}`;
 
     block.append(title, time);
-    timeline.appendChild(block);
+
+    const layer = timeline.querySelector(".timeline-events");
+
+    if (!layer) {
+      const newLayer = document.createElement("div");
+      newLayer.className = "timeline-events";
+      timeline.appendChild(newLayer);
+      newLayer.appendChild(block);
+    } else {
+      layer.appendChild(block);
+    }
   });
 }
 
-// ========================================
-// 日期切換
-// ========================================
+/* =========================
+   待辦事項
+========================= */
 
-function changeDate(amount) {
-  const date = new Date(selectedDate + "T00:00:00");
-
-  date.setDate(date.getDate() + amount);
-  selectedDate = getDateKey(date);
-
-  renderAll();
-}
-
-document.getElementById("prevDay").addEventListener("click", () => {
-  changeDate(-1);
-});
-
-document.getElementById("nextDay").addEventListener("click", () => {
-  changeDate(1);
-});
-
-document.getElementById("todayBtn").addEventListener("click", () => {
-  selectedDate = getDateKey(new Date());
-  renderAll();
-});
-
-// ========================================
-// 番茄鐘資料
-// ========================================
-
-function createPomodoroState() {
-  return {
-    phase: "focus",
-    running: false,
-    remainingMs: FOCUS_TIME,
-    phaseDurationMs: FOCUS_TIME,
-    endAt: null,
-    totalFocusMs: 0,
-    totalDate: getDateKey(new Date())
-  };
-}
-
-function loadPomodoro() {
-  try {
-    const saved = localStorage.getItem(POMO_KEY);
-
-    if (!saved) {
-      return createPomodoroState();
-    }
-
-    const parsed = JSON.parse(saved);
-
-    if (
-      !parsed ||
-      !["focus", "break"].includes(parsed.phase) ||
-      typeof parsed.remainingMs !== "number" ||
-      !Number.isFinite(parsed.remainingMs) ||
-      parsed.remainingMs < 0 ||
-      typeof parsed.totalFocusMs !== "number" ||
-      !Number.isFinite(parsed.totalFocusMs) ||
-      parsed.totalFocusMs < 0
-    ) {
-      return createPomodoroState();
-    }
-
-    return {
-      ...createPomodoroState(),
-      ...parsed,
-      running: parsed.running === true,
-      endAt: Number.isFinite(parsed.endAt) ? parsed.endAt : null
-    };
-  } catch (error) {
-    console.error("番茄鐘資料讀取失敗：", error);
-    return createPomodoroState();
+function getTasks() {
+  if (!Array.isArray(data.tasks[selectedDate])) {
+    data.tasks[selectedDate] = [];
   }
+  return data.tasks[selectedDate];
 }
 
-let pomo = loadPomodoro();
+$("taskForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+
+  const input = $("taskInput");
+  const title = input.value.trim();
+
+  if (!title) return;
+
+  getTasks().push({
+    id: createId(),
+    title,
+    completed: false,
+    selected: false
+  });
+
+  input.value = "";
+  saveData();
+  renderTasks();
+});
+
+function renderTasks() {
+  const tasks = getTasks();
+  const list = $("taskList");
+
+  list.innerHTML = "";
+
+  $("taskCount").textContent = `${tasks.length} 項`;
+
+  if (tasks.length === 0) {
+    list.innerHTML =
+      '<div class="empty-message">目前沒有待辦事項。</div>';
+    return;
+  }
+
+  tasks.forEach((task) => {
+    const item = document.createElement("div");
+    item.className = "task-item";
+
+    if (task.completed) item.classList.add("completed");
+
+    const completed = document.createElement("input");
+    completed.type = "checkbox";
+    completed.checked = Boolean(task.completed);
+    completed.title = "標記完成";
+
+    completed.addEventListener("change", () => {
+      task.completed = completed.checked;
+      saveData();
+      renderTasks();
+    });
+
+    const title = document.createElement("span");
+    title.textContent = task.title;
+
+    const selected = document.createElement("input");
+    selected.type = "checkbox";
+    selected.checked = Boolean(task.selected);
+    selected.title = "選取刪除";
+
+    selected.addEventListener("change", () => {
+      task.selected = selected.checked;
+      saveData();
+    });
+
+    item.append(completed, title, selected);
+    list.appendChild(item);
+  });
+}
+
+$("deleteTasksBtn").addEventListener("click", () => {
+  const tasks = getTasks();
+  const selected = tasks.filter((task) => task.selected);
+
+  if (selected.length === 0) {
+    alert("請先勾選要刪除的待辦事項。");
+    return;
+  }
+
+  if (!confirm(`確定刪除選取的 ${selected.length} 項待辦事項嗎？`)) {
+    return;
+  }
+
+  data.tasks[selectedDate] = tasks.filter((task) => !task.selected);
+
+  saveData();
+  renderTasks();
+});
+
+/* =========================
+   番茄鐘
+========================= */
+
+const FOCUS_MS = 25 * 60 * 1000;
+const BREAK_MS = 5 * 60 * 1000;
+
+let pomodoro = safeRead(POMODORO_KEY, {
+  phase: "focus",
+  running: false,
+  remainingMs: FOCUS_MS,
+  endAt: null,
+  totalFocusMs: 0,
+  totalDate: todayString(),
+  lastTick: null
+});
 
 function savePomodoro() {
-  try {
-    localStorage.setItem(POMO_KEY, JSON.stringify(pomo));
-  } catch (error) {
-    console.error("番茄鐘儲存失敗：", error);
-  }
+  localStorage.setItem(POMODORO_KEY, JSON.stringify(pomodoro));
 }
 
-// 每日專注時間歸零
 function checkPomodoroDate() {
-  const today = getDateKey(new Date());
+  const today = todayString();
 
-  if (pomo.totalDate !== today) {
-    pomo.totalDate = today;
-    pomo.totalFocusMs = 0;
+  if (pomodoro.totalDate !== today) {
+    pomodoro.totalDate = today;
+    pomodoro.totalFocusMs = 0;
     savePomodoro();
   }
 }
-
-// ========================================
-// 番茄鐘時間格式
-// ========================================
 
 function formatClock(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
+  const rest = seconds % 60;
 
-  return (
-    String(minutes).padStart(2, "0") +
-    ":" +
-    String(remainingSeconds).padStart(2, "0")
-  );
+  return `${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`;
 }
-
-function formatTotal(ms) {
-  const seconds = Math.floor(ms / 1000);
-
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainingSeconds = seconds % 60;
-
-  return (
-    String(hours).padStart(2, "0") +
-    ":" +
-    String(minutes).padStart(2, "0") +
-    ":" +
-    String(remainingSeconds).padStart(2, "0")
-  );
-}
-
-// 取得剩餘時間
-function getPomodoroRemaining() {
-  if (!pomo.running || !pomo.endAt) {
-    return pomo.remainingMs;
-  }
-
-  return Math.max(0, pomo.endAt - Date.now());
-}
-
-// 取得今日累積時間
-function getPomodoroTotal() {
-  let total = pomo.totalFocusMs;
-
-  if (pomo.running && pomo.phase === "focus") {
-    const remaining = getPomodoroRemaining();
-
-    total += Math.max(
-      0,
-      pomo.phaseDurationMs - remaining
-    );
-  }
-
-  return total;
-}
-
-// ========================================
-// 番茄鐘畫面
-// ========================================
 
 function renderPomodoro() {
-  const timer = document.getElementById("pomodoroTimer");
-  const phase = document.getElementById("pomodoroPhase");
-  const progress = document.getElementById("pomodoroProgress");
-  const total = document.getElementById("pomodoroTotal");
-  const startBtn = document.getElementById("pomodoroStart");
+  checkPomodoroDate();
 
-  if (!timer || !phase || !progress || !total) return;
+  $("pomodoroDisplay").textContent =
+    formatClock(pomodoro.remainingMs);
 
-  const remaining = getPomodoroRemaining();
+  $("pomodoroPhaseLabel").textContent =
+    pomodoro.phase === "focus" ? "專注時間" : "休息時間";
 
-  timer.textContent = formatClock(remaining);
+  $("pomodoroStatus").textContent =
+    pomodoro.running
+      ? "計時進行中，切換分頁也會持續計算。"
+      : "按下開始即可啟動計時。";
 
-  if (pomo.phase === "focus") {
-    phase.textContent = pomo.running
-      ? "🌱 專注中"
-      : "🌱 準備專注";
-  } else {
-    phase.textContent = pomo.running
-      ? "☕ 休息時間"
-      : "☕ 準備休息";
-  }
+  const minutes = Math.floor(pomodoro.totalFocusMs / 60000);
+  const seconds = Math.floor((pomodoro.totalFocusMs % 60000) / 1000);
 
-  const percentage =
-    pomo.phaseDurationMs > 0
-      ? ((pomo.phaseDurationMs - remaining) /
-          pomo.phaseDurationMs) * 100
-      : 0;
+  $("focusTotal").textContent =
+    seconds > 0 ? `${minutes} 分 ${seconds} 秒` : `${minutes} 分鐘`;
+}
 
-  progress.style.width =
-    Math.min(100, Math.max(0, percentage)) + "%";
-
-  total.textContent = formatTotal(getPomodoroTotal());
-
-  if (startBtn) {
-    startBtn.disabled = pomo.running;
-    startBtn.textContent = pomo.running
-      ? "計時中..."
-      : "開始 / 繼續";
+function showPomodoroNotice(message) {
+  if ("Notification" in window &&
+      Notification.permission === "granted") {
+    new Notification("Daily Flow 番茄鐘", {
+      body: message
+    });
+  } else if (!document.hidden) {
+    alert(message);
   }
 }
 
-// ========================================
-// 番茄鐘通知
-// ========================================
+function startPomodoro() {
+  if (pomodoro.running) return;
 
-async function requestPomodoroNotification() {
-  if (!("Notification" in window)) {
-    return;
+  if (pomodoro.remainingMs <= 0) {
+    pomodoro.remainingMs =
+      pomodoro.phase === "focus" ? FOCUS_MS : BREAK_MS;
   }
 
-  if (Notification.permission === "default") {
-    try {
-      await Notification.requestPermission();
-    } catch (error) {
-      console.log("無法取得通知權限：", error);
-    }
-  }
+  pomodoro.running = true;
+  pomodoro.endAt = Date.now() + pomodoro.remainingMs;
+
+  savePomodoro();
+  renderPomodoro();
 }
 
-function notifyPomodoro(title, message) {
-  if (
-    document.hidden &&
-    "Notification" in window &&
-    Notification.permission === "granted"
-  ) {
-    try {
-      new Notification(title, {
-        body: message
-      });
-      return;
-    } catch (error) {
-      console.log("通知顯示失敗：", error);
-    }
+function stopPomodoro() {
+  if (!pomodoro.running) return;
+
+  const now = Date.now();
+  const remaining = Math.max(0, pomodoro.endAt - now);
+
+  if (pomodoro.phase === "focus") {
+    const elapsed = Math.max(0, pomodoro.remainingMs - remaining);
+    pomodoro.totalFocusMs += elapsed;
   }
 
-  alert(title + "\n\n" + message);
+  pomodoro.remainingMs = remaining;
+  pomodoro.running = false;
+  pomodoro.endAt = null;
+
+  savePomodoro();
+  renderPomodoro();
 }
 
-// ========================================
-// 番茄鐘階段切換
-// ========================================
+function resetPomodoro() {
+  if (!confirm("確定重設番茄鐘嗎？")) return;
+
+  pomodoro.phase = "focus";
+  pomodoro.running = false;
+  pomodoro.remainingMs = FOCUS_MS;
+  pomodoro.endAt = null;
+
+  savePomodoro();
+  renderPomodoro();
+}
 
 function switchPomodoroPhase() {
-  if (pomo.phase === "focus") {
-    // 完成 25 分鐘專注
-    pomo.totalFocusMs += pomo.phaseDurationMs;
+  if (pomodoro.phase === "focus") {
+    pomodoro.totalFocusMs += FOCUS_MS;
+    pomodoro.phase = "break";
+    pomodoro.remainingMs = BREAK_MS;
 
-    pomo.phase = "break";
-    pomo.remainingMs = BREAK_TIME;
-    pomo.phaseDurationMs = BREAK_TIME;
-
-    pomo.running = true;
-    pomo.endAt = Date.now() + BREAK_TIME;
-
-    savePomodoro();
-    renderPomodoro();
-
-    notifyPomodoro(
-      "🎉 專注 25 分鐘完成！",
-      "做得很好！現在休息 5 分鐘吧。"
-    );
-
+    showPomodoroNotice("已完成 25 分鐘專注！現在休息 5 分鐘。");
   } else {
-    // 完成 5 分鐘休息
-    pomo.phase = "focus";
-    pomo.remainingMs = FOCUS_TIME;
-    pomo.phaseDurationMs = FOCUS_TIME;
+    pomodoro.phase = "focus";
+    pomodoro.remainingMs = FOCUS_MS;
 
-    pomo.running = true;
-    pomo.endAt = Date.now() + FOCUS_TIME;
-
-    savePomodoro();
-    renderPomodoro();
-
-    notifyPomodoro(
-      "☀️ 休息時間結束！",
-      "準備好開始下一輪 25 分鐘專注了嗎？"
-    );
+    showPomodoroNotice("休息時間結束！新一輪 25 分鐘專注開始。");
   }
-}
 
-// ========================================
-// 番茄鐘更新
-// ========================================
+  // 自動開始下一階段
+  pomodoro.running = true;
+  pomodoro.endAt = Date.now() + pomodoro.remainingMs;
+
+  savePomodoro();
+}
 
 function updatePomodoro() {
   checkPomodoroDate();
 
-  if (!pomo.running) {
+  if (!pomodoro.running || !pomodoro.endAt) {
     renderPomodoro();
     return;
   }
 
-  const remaining = getPomodoroRemaining();
+  const remaining = pomodoro.endAt - Date.now();
 
   if (remaining <= 0) {
-    switchPomodoroPhase();
-  } else {
-    renderPomodoro();
-  }
-}
+    // 避免瀏覽器背景節流造成時間落後
+    let safety = 0;
 
-// ========================================
-// 開始 / 繼續
-// ========================================
+    while (pomodoro.running &&
+           pomodoro.endAt &&
+           Date.now() >= pomodoro.endAt &&
+           safety < 20) {
+      const oldEnd = pomodoro.endAt;
+      const nextPhase = pomodoro.phase === "focus" ? "break" : "focus";
 
-document.getElementById("pomodoroStart")
-  .addEventListener("click", async () => {
+      if (pomodoro.phase === "focus") {
+        pomodoro.totalFocusMs += FOCUS_MS;
+      }
 
-    if (pomo.running) return;
+      pomodoro.phase = nextPhase;
+      pomodoro.remainingMs =
+        nextPhase === "focus" ? FOCUS_MS : BREAK_MS;
 
-    await requestPomodoroNotification();
+      pomodoro.endAt =
+        oldEnd + pomodoro.remainingMs;
 
-    // 確保時間資料正確
-    checkPomodoroDate();
+      showPomodoroNotice(
+        nextPhase === "break"
+          ? "已完成 25 分鐘專注！現在休息 5 分鐘。"
+          : "休息時間結束！新一輪 25 分鐘專注開始。"
+      );
 
-    pomo.running = true;
-    pomo.phaseDurationMs = pomo.remainingMs;
-    pomo.endAt = Date.now() + pomo.remainingMs;
-
-    savePomodoro();
-    renderPomodoro();
-  });
-
-// ========================================
-// 停止 / 暫停
-// ========================================
-
-document.getElementById("pomodoroStop")
-  .addEventListener("click", () => {
-
-    if (!pomo.running) return;
-
-    const remaining = getPomodoroRemaining();
-
-    // 專注期間只累積實際已經專注的時間
-    if (pomo.phase === "focus") {
-      const elapsed =
-        pomo.phaseDurationMs - remaining;
-
-      pomo.totalFocusMs += Math.max(0, elapsed);
+      safety++;
     }
 
-    pomo.remainingMs = remaining;
-    pomo.phaseDurationMs = remaining;
-    pomo.running = false;
-    pomo.endAt = null;
+    if (pomodoro.endAt && Date.now() < pomodoro.endAt) {
+      pomodoro.remainingMs = pomodoro.endAt - Date.now();
+    }
+  } else {
+    pomodoro.remainingMs = remaining;
+  }
 
-    savePomodoro();
-    renderPomodoro();
-  });
+  savePomodoro();
+  renderPomodoro();
+}
 
-// ========================================
-// 背景計時與重新載入校正
-// ========================================
+$("pomodoroStart").addEventListener("click", startPomodoro);
+$("pomodoroStop").addEventListener("click", stopPomodoro);
+$("pomodoroReset").addEventListener("click", resetPomodoro);
 
-// 每秒更新畫面。
-// 計時依照 Date.now() 的時間戳記，而不是單純累加秒數。
+$("notificationBtn").addEventListener("click", async () => {
+  if (!("Notification" in window)) {
+    alert("目前瀏覽器不支援通知功能。");
+    return;
+  }
+
+  const permission = await Notification.requestPermission();
+
+  alert(
+    permission === "granted"
+      ? "通知功能已開啟！"
+      : "尚未取得通知權限，請在瀏覽器設定中允許通知。"
+  );
+});
+
+// 每秒更新畫面；實際時間以 endAt 校正
 setInterval(updatePomodoro, 1000);
 
-// 切換回分頁時重新校正
 document.addEventListener("visibilitychange", () => {
-  updatePomodoro();
+  if (!document.hidden) updatePomodoro();
 });
 
-// 重新開啟網頁時也校正
-window.addEventListener("focus", () => {
-  updatePomodoro();
-});
+window.addEventListener("focus", updatePomodoro);
 
-// ========================================
-// 匯出備份
-// ========================================
+/* =========================
+   備份與還原
+========================= */
 
-document.getElementById("exportBtn").addEventListener("click", () => {
+$("exportBtn").addEventListener("click", () => {
   const backup = {
     app: "daily-flow",
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
-    tasks: data.tasks,
-    events: data.events,
-    pomodoro: pomo
+    data,
+    pomodoro
   };
 
   const blob = new Blob(
@@ -751,124 +841,78 @@ document.getElementById("exportBtn").addEventListener("click", () => {
   const link = document.createElement("a");
 
   link.href = url;
-  link.download =
-    `每日時間管理備份_${getDateKey(new Date())}.json`;
-
-  document.body.appendChild(link);
+  link.download = `daily-flow-backup-${todayString()}.json`;
   link.click();
-  link.remove();
 
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  URL.revokeObjectURL(url);
 });
 
-// ========================================
-// 匯入還原
-// ========================================
-
-document.getElementById("importBtn").addEventListener("click", () => {
-  document.getElementById("importFile").click();
+$("importBtn").addEventListener("click", () => {
+  $("importFile").click();
 });
 
-document.getElementById("importFile")
-  .addEventListener("change", async event => {
+$("importFile").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
 
-    const file = event.target.files[0];
-    if (!file) return;
+  try {
+    const text = await file.text();
+    const backup = JSON.parse(text);
 
-    try {
-      const text = await file.text();
-      const backup = JSON.parse(text);
-
-      if (
-        !backup ||
-        !Array.isArray(backup.tasks) ||
-        !Array.isArray(backup.events)
-      ) {
-        throw new Error("備份檔格式不正確。");
-      }
-
-      const validTasks = backup.tasks.every(task =>
-        task &&
-        typeof task.id === "string" &&
-        typeof task.date === "string" &&
-        typeof task.title === "string" &&
-        typeof task.done === "boolean"
-      );
-
-      const validEvents = backup.events.every(item =>
-        item &&
-        typeof item.id === "string" &&
-        typeof item.date === "string" &&
-        typeof item.title === "string" &&
-        typeof item.start === "string" &&
-        typeof item.end === "string" &&
-        typeof item.note === "string"
-      );
-
-      if (!validTasks || !validEvents) {
-        throw new Error("備份檔內的資料格式不完整或不正確。");
-      }
-
-      const confirmed = confirm(
-        `備份檔包含 ${backup.tasks.length} 項待辦事項、` +
-        `${backup.events.length} 個行程。\n\n` +
-        "匯入後會取代目前瀏覽器內的資料，確定要還原嗎？\n\n" +
-        "建議先匯出目前資料作為備份。"
-      );
-
-      if (!confirmed) return;
-
-      data = {
-        tasks: backup.tasks,
-        events: backup.events
-      };
-
-      // 還原番茄鐘資料
-      if (
-        backup.pomodoro &&
-        ["focus", "break"].includes(backup.pomodoro.phase) &&
-        typeof backup.pomodoro.remainingMs === "number" &&
-        Number.isFinite(backup.pomodoro.remainingMs) &&
-        backup.pomodoro.remainingMs >= 0 &&
-        typeof backup.pomodoro.totalFocusMs === "number" &&
-        Number.isFinite(backup.pomodoro.totalFocusMs) &&
-        backup.pomodoro.totalFocusMs >= 0
-      ) {
-        pomo = {
-          ...createPomodoroState(),
-          ...backup.pomodoro,
-          running: backup.pomodoro.running === true,
-          endAt: Number.isFinite(backup.pomodoro.endAt)
-            ? backup.pomodoro.endAt
-            : null
-        };
-      } else {
-        pomo = createPomodoroState();
-      }
-
-      checkPomodoroDate();
-
-      saveData();
-      savePomodoro();
-
-      renderAll();
-      renderPomodoro();
-
-      updatePomodoro();
-
-      alert("資料已成功匯入還原！");
-    } catch (error) {
-      alert("匯入失敗：" + error.message);
-    } finally {
-      event.target.value = "";
+    if (!confirm("匯入會覆蓋目前資料，確定繼續嗎？")) {
+      e.target.value = "";
+      return;
     }
-  });
 
-// ========================================
-// 網站啟動
-// ========================================
+    let importedData;
 
-checkPomodoroDate();
+    if (backup.data) {
+      importedData = backup.data;
+    } else {
+      // 相容舊版直接包含 tasks、events 的備份
+      importedData = backup;
+    }
+
+    if (!importedData ||
+        typeof importedData !== "object" ||
+        !Array.isArray(importedData.events) ||
+        !importedData.tasks ||
+        typeof importedData.tasks !== "object") {
+      throw new Error("備份格式不正確");
+    }
+
+    data = {
+      tasks: importedData.tasks,
+      events: importedData.events
+    };
+
+    if (backup.pomodoro) {
+      pomodoro = backup.pomodoro;
+    }
+
+    saveData();
+    savePomodoro();
+
+    alert("資料還原成功！");
+    renderAll();
+  } catch (error) {
+    alert("匯入失敗：" + error.message);
+  }
+
+  e.target.value = "";
+});
+
+/* =========================
+   整體畫面更新
+========================= */
+
+function renderAll() {
+  renderDateScroller();
+  renderTimeline();
+  renderEventList();
+  renderTasks();
+  renderPomodoro();
+}
+
+// 啟動時載入畫面
 renderAll();
-renderPomodoro();
-updatePomodoro();
