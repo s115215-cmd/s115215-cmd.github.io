@@ -1,484 +1,414 @@
+const STORAGE_KEY = "daily-flow-v1";
 
-(() => {
-  "use strict";
+let selectedDate = getDateKey(new Date());
+let data = loadData();
 
-  const STORAGE_KEY = "daily-flow-v1";
-  const $ = selector => document.querySelector(selector);
+function getDateKey(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
-  const state = loadState();
-  let selectedDate = dateKey(new Date());
-  let activeFilter = "all";
-  let pendingConfirm = null;
-  let toastTimer = null;
+function loadData() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (!saved) return { tasks: [], events: [] };
 
-  function loadState() {
-    try {
-      const parsed = JSON.parse(
-        localStorage.getItem(STORAGE_KEY) || "{}"
-      );
-
-      return {
-        tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
-        events: Array.isArray(parsed.events) ? parsed.events : []
-      };
-    } catch {
-      return { tasks: [], events: [] };
-    }
+    const parsed = JSON.parse(saved);
+    return {
+      tasks: Array.isArray(parsed.tasks) ? parsed.tasks : [],
+      events: Array.isArray(parsed.events) ? parsed.events : []
+    };
+  } catch (error) {
+    console.error("讀取資料失敗：", error);
+    return { tasks: [], events: [] };
   }
+}
 
-  function saveState() {
-    localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify(state)
-    );
+function saveData() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    document.getElementById("saveStatus").textContent =
+      "已自動儲存 ✓";
+  } catch (error) {
+    alert("儲存失敗，可能是瀏覽器儲存空間不足。請先匯出備份。");
+    console.error(error);
   }
+}
 
-  function dateKey(date) {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, "0");
-    const d = String(date.getDate()).padStart(2, "0");
+function createId() {
+  return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
-    return `${y}-${m}-${d}`;
-  }
-
-  function dateFromKey(key) {
-    const [y, m, d] = key.split("-").map(Number);
-    return new Date(y, m - 1, d);
-  }
-
-  function formatDate(key) {
-    return new Intl.DateTimeFormat("zh-TW", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      weekday: "long"
-    }).format(dateFromKey(key));
-  }
-
-  function escapeHTML(value) {
-    return String(value).replace(/[&<>"']/g, char => ({
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;"
-    }[char]));
-  }
-
-  function showToast(message) {
-    const toast = $("#toast");
-    toast.textContent = message;
-    toast.classList.add("show");
-
-    clearTimeout(toastTimer);
-
-    toastTimer = setTimeout(() => {
-      toast.classList.remove("show");
-    }, 2200);
-  }
-
-  function renderHeader() {
-    $("#topDate").textContent = formatDate(dateKey(new Date()));
-    $("#timelineDate").textContent = formatDate(selectedDate);
-  }
-
-  function renderTasks() {
-    const tasks = state.tasks.filter(
-      task => task.date === selectedDate
-    );
-
-    const completed = tasks.filter(task => task.done).length;
-
-    const visible = tasks.filter(task =>
-      activeFilter === "all" ||
-      (activeFilter === "active" && !task.done) ||
-      (activeFilter === "done" && task.done)
-    );
-
-    $("#allCount").textContent = tasks.length;
-    $("#activeCount").textContent = tasks.length - completed;
-    $("#doneCount").textContent = completed;
-
-    $("#progressPercent").textContent = tasks.length
-      ? `${Math.round(completed / tasks.length * 100)}%`
-      : "0%";
-
-    $("#taskEmpty").hidden = visible.length > 0;
-
-    $("#taskList").innerHTML = visible.map(task => `
-      <div class="task-item ${task.done ? "completed" : ""}">
-        <input
-          class="task-check"
-          type="checkbox"
-          data-task-id="${escapeHTML(task.id)}"
-          aria-label="選取任務：${escapeHTML(task.title)}"
-        >
-        <span class="task-text">${escapeHTML(task.title)}</span>
-        <span class="task-date">
-          ${task.done ? "已完成" : "待處理"}
-        </span>
-      </div>
-    `).join("");
-
-    $("#deleteSelected").disabled =
-      !$("#taskList .task-check:checked");
-
-    document.querySelectorAll(".filter-tab").forEach(button => {
-      button.classList.toggle(
-        "active",
-        button.dataset.filter === activeFilter
-      );
-    });
-  }
-
-  function renderEvents() {
-    const events = state.events
-      .filter(event => event.date === selectedDate)
-      .sort((a, b) => a.start.localeCompare(b.start));
-
-    $("#eventEmpty").hidden = events.length > 0;
-
-    $("#eventList").innerHTML = events.map(event => `
-      <article class="event-card">
-        <div class="event-time">
-          ${escapeHTML(event.start)}–${escapeHTML(event.end)}
-        </div>
-
-        <div class="event-info">
-          <strong>${escapeHTML(event.title)}</strong>
-
-          ${event.note
-            ? `<p>${escapeHTML(event.note)}</p>`
-            : ""}
-        </div>
-
-        <button
-          class="event-delete"
-          type="button"
-          data-event-id="${escapeHTML(event.id)}"
-          aria-label="刪除行程"
-        >×</button>
-      </article>
-    `).join("");
-
-    $("#eventSummary").textContent = events.length
-      ? `今天安排了 ${events.length} 個行程`
-      : "今天還沒有安排事件";
-  }
-
-  function toMinutes(time) {
-    const [hours, minutes] = time.split(":").map(Number);
-    return hours * 60 + minutes;
-  }
-
-  function renderTimeline() {
-    const grid = $("#timelineGrid");
-
-    grid.innerHTML = Array.from(
-      { length: 24 },
-      (_, hour) => `
-        <div class="hour-row">
-          <span class="hour-label">
-            ${String(hour).padStart(2, "0")}:00
-          </span>
-          <div class="hour-track"></div>
-        </div>
-      `
-    ).join("");
-
-    const events = state.events.filter(
-      event => event.date === selectedDate
-    );
-
-    events.forEach(event => {
-      const start = toMinutes(event.start);
-      const end = toMinutes(event.end);
-
-      const block = document.createElement("div");
-
-      block.className = "timeline-event";
-      block.style.top = `${start}px`;
-      block.style.height = `${Math.max(end - start, 18)}px`;
-
-      block.innerHTML = `
-        <strong>${escapeHTML(event.title)}</strong>
-        <span>
-          ${escapeHTML(event.start)}–${escapeHTML(event.end)}
-        </span>
-      `;
-
-      grid.appendChild(block);
-    });
-
-    const isToday = selectedDate === dateKey(new Date());
-    const now = new Date();
-    const line = $("#currentTimeLine");
-
-    line.hidden = !isToday;
-
-    if (isToday) {
-      line.style.top =
-        `${now.getHours() * 60 + now.getMinutes()}px`;
-    }
-  }
-
-  function render() {
-    renderHeader();
-    renderTasks();
-    renderEvents();
-    renderTimeline();
-  }
-
-  function changeDate(offset) {
-    const date = dateFromKey(selectedDate);
-
-    date.setDate(date.getDate() + offset);
-
-    selectedDate = dateKey(date);
-    activeFilter = "all";
-
-    render();
-  }
-
-  function askConfirm({ title, message, onAccept }) {
-    pendingConfirm = onAccept;
-
-    $("#confirmTitle").textContent = title;
-    $("#confirmMessage").textContent = message;
-
-    $("#confirmModal").showModal();
-  }
-
-  // 新增任務
-  $("#taskForm").addEventListener("submit", event => {
-    event.preventDefault();
-
-    const input = $("#taskInput");
-    const title = input.value.trim();
-
-    if (!title) return;
-
-    state.tasks.push({
-      id: crypto.randomUUID
-        ? crypto.randomUUID()
-        : String(Date.now() + Math.random()),
-
-      title,
-      date: selectedDate,
-      done: false,
-      createdAt: Date.now()
-    });
-
-    saveState();
-    input.value = "";
-
-    renderTasks();
-    showToast("已新增任務");
+function getDateLabel(dateKey) {
+  const date = new Date(dateKey + "T00:00:00");
+  return date.toLocaleDateString("zh-TW", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "long"
   });
+}
 
-  // 勾選任務完成狀態
-  $("#taskList").addEventListener("change", event => {
-    if (!event.target.matches(".task-check")) return;
+function renderAll() {
+  renderDate();
+  renderTasks();
+  renderEvents();
+  renderTimeline();
+}
 
-    const id = event.target.dataset.taskId;
+function renderDate() {
+  document.getElementById("dateLabel").textContent =
+    getDateLabel(selectedDate);
+}
 
-    const task = state.tasks.find(
-      item => item.id === id
-    );
+function getTodayTasks() {
+  return data.tasks.filter(task => task.date === selectedDate);
+}
 
-    if (task) {
-      task.done = !task.done;
-    }
+function getTodayEvents() {
+  return data.events
+    .filter(event => event.date === selectedDate)
+    .sort((a, b) => a.start.localeCompare(b.start));
+}
 
-    saveState();
-    renderTasks();
-  });
+// 待辦事項
+function renderTasks() {
+  const list = document.getElementById("taskList");
+  const tasks = getTodayTasks();
 
-  // 選取任務以便批次刪除
-  $("#taskList").addEventListener("click", event => {
-    if (event.target.matches(".task-check")) return;
+  list.innerHTML = "";
 
-    const row = event.target.closest(".task-item");
+  document.getElementById("taskCount").textContent =
+    `${tasks.filter(task => !task.done).length} 項未完成`;
 
-    if (!row) return;
+  if (tasks.length === 0) {
+    list.innerHTML = '<li class="empty">今天還沒有待辦事項</li>';
+    return;
+  }
 
-    const checkbox = row.querySelector(".task-check");
+  tasks.forEach(task => {
+    const li = document.createElement("li");
+    li.className = "task-item";
 
-    checkbox.checked = !checkbox.checked;
+    const doneCheckbox = document.createElement("input");
+    doneCheckbox.type = "checkbox";
+    doneCheckbox.className = "task-done";
+    doneCheckbox.checked = !!task.done;
+    doneCheckbox.title = "標記完成";
 
-    $("#deleteSelected").disabled =
-      !$("#taskList .task-check:checked");
-  });
-
-  // 刪除任務前確認
-  $("#deleteSelected").addEventListener("click", () => {
-    const ids = [
-      ...$("#taskList").querySelectorAll(
-        ".task-check:checked"
-      )
-    ].map(input => input.dataset.taskId);
-
-    if (!ids.length) return;
-
-    askConfirm({
-      title: "確定刪除選取的任務？",
-
-      message: `你選取了 ${ids.length} 項任務。刪除後將無法復原。`,
-
-      onAccept: () => {
-        state.tasks = state.tasks.filter(
-          task => !ids.includes(task.id)
-        );
-
-        saveState();
-        renderTasks();
-        showToast("已刪除選取的任務");
-      }
-    });
-  });
-
-  // 任務篩選
-  document.querySelectorAll(".filter-tab").forEach(button => {
-    button.addEventListener("click", () => {
-      activeFilter = button.dataset.filter;
+    doneCheckbox.addEventListener("change", () => {
+      task.done = doneCheckbox.checked;
+      saveData();
       renderTasks();
     });
+
+    const text = document.createElement("span");
+    text.className = "task-text" + (task.done ? " done" : "");
+    text.textContent = task.title;
+
+    const selectCheckbox = document.createElement("input");
+    selectCheckbox.type = "checkbox";
+    selectCheckbox.className = "task-select";
+    selectCheckbox.title = "選取以刪除";
+
+    li.append(doneCheckbox, text, selectCheckbox);
+    list.appendChild(li);
+  });
+}
+
+document.getElementById("taskForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const input = document.getElementById("taskInput");
+  const title = input.value.trim();
+
+  if (!title) return;
+
+  data.tasks.push({
+    id: createId(),
+    date: selectedDate,
+    title,
+    done: false
   });
 
-  // 日期切換
-  $("#prevDay").addEventListener(
-    "click",
-    () => changeDate(-1)
-  );
+  input.value = "";
+  saveData();
+  renderTasks();
+});
 
-  $("#nextDay").addEventListener(
-    "click",
-    () => changeDate(1)
-  );
+// 批次刪除待辦
+document.getElementById("deleteTasksBtn").addEventListener("click", () => {
+  const checked = [
+    ...document.querySelectorAll(".task-select:checked")
+  ];
 
-  $("#todayButton").addEventListener("click", () => {
-    selectedDate = dateKey(new Date());
-    activeFilter = "all";
-    render();
-  });
-
-  // 新增行程視窗
-  const eventModal = $("#eventModal");
-
-  function closeEventModal() {
-    eventModal.close();
-
-    $("#eventForm").reset();
-    $("#eventStart").value = "09:00";
-    $("#eventEnd").value = "10:00";
-    $("#eventError").textContent = "";
+  if (checked.length === 0) {
+    alert("請先勾選要刪除的待辦事項。");
+    return;
   }
 
-  $("#openEventModal").addEventListener(
-    "click",
-    () => eventModal.showModal()
-  );
+  if (!confirm(`確定要刪除選取的 ${checked.length} 項待辦事項嗎？`)) {
+    return;
+  }
 
-  $("#closeEventModal").addEventListener(
-    "click",
-    closeEventModal
-  );
-
-  $("#cancelEvent").addEventListener(
-    "click",
-    closeEventModal
-  );
-
-  // 儲存行程
-  $("#eventForm").addEventListener("submit", event => {
-    event.preventDefault();
-
-    const title = $("#eventTitle").value.trim();
-    const start = $("#eventStart").value;
-    const end = $("#eventEnd").value;
-
-    if (!title) {
-      $("#eventError").textContent = "請輸入行程名稱。";
-      return;
-    }
-
-    if (toMinutes(end) <= toMinutes(start)) {
-      $("#eventError").textContent =
-        "結束時間必須晚於開始時間。";
-      return;
-    }
-
-    state.events.push({
-      id: crypto.randomUUID
-        ? crypto.randomUUID()
-        : String(Date.now() + Math.random()),
-
-      title,
-      start,
-      end,
-      note: $("#eventNote").value.trim(),
-      date: selectedDate
-    });
-
-    saveState();
-    closeEventModal();
-    render();
-
-    showToast("行程已儲存並加入時間軸");
+  const allItems = [...document.querySelectorAll(".task-item")];
+  const selectedTitles = checked.map(box => {
+    return box.closest(".task-item").querySelector(".task-text").textContent;
   });
 
-  // 刪除行程
-  $("#eventList").addEventListener("click", event => {
-    const button = event.target.closest(
-      "[data-event-id]"
+  // 以當日清單的順序取得被選取項目
+  const selectedTasks = [];
+  allItems.forEach((item, index) => {
+    if (item.querySelector(".task-select").checked) {
+      selectedTasks.push(getTodayTasks()[index]);
+    }
+  });
+
+  const selectedIds = new Set(selectedTasks.map(task => task.id));
+  data.tasks = data.tasks.filter(task => !selectedIds.has(task.id));
+
+  saveData();
+  renderTasks();
+});
+
+// 行程
+document.getElementById("eventForm").addEventListener("submit", event => {
+  event.preventDefault();
+
+  const title = document.getElementById("eventTitle").value.trim();
+  const start = document.getElementById("eventStart").value;
+  const end = document.getElementById("eventEnd").value;
+  const note = document.getElementById("eventNote").value.trim();
+
+  if (!title || !start || !end) return;
+
+  if (end <= start) {
+    alert("結束時間必須晚於開始時間。");
+    return;
+  }
+
+  data.events.push({
+    id: createId(),
+    date: selectedDate,
+    title,
+    start,
+    end,
+    note
+  });
+
+  document.getElementById("eventForm").reset();
+  document.getElementById("eventStart").value = "09:00";
+  document.getElementById("eventEnd").value = "10:00";
+
+  saveData();
+  renderEvents();
+  renderTimeline();
+});
+
+function renderEvents() {
+  const list = document.getElementById("eventList");
+  const events = getTodayEvents();
+
+  list.innerHTML = "";
+
+  if (events.length === 0) {
+    list.innerHTML = '<div class="empty">今天還沒有安排行程</div>';
+    return;
+  }
+
+  events.forEach(item => {
+    const card = document.createElement("div");
+    card.className = "event-card";
+
+    const content = document.createElement("div");
+
+    const title = document.createElement("strong");
+    title.textContent = item.title;
+
+    const time = document.createElement("span");
+    time.className = "event-time";
+    time.textContent = `${item.start}－${item.end}`;
+
+    content.append(title, time);
+
+    if (item.note) {
+      const note = document.createElement("p");
+      note.textContent = item.note;
+      content.appendChild(note);
+    }
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.textContent = "刪除";
+    deleteBtn.addEventListener("click", () => {
+      if (!confirm(`確定刪除「${item.title}」這個行程嗎？`)) {
+        return;
+      }
+
+      data.events = data.events.filter(event => event.id !== item.id);
+      saveData();
+      renderEvents();
+      renderTimeline();
+    });
+
+    card.append(content, deleteBtn);
+    list.appendChild(card);
+  });
+}
+
+// 全天時間軸
+function renderTimeline() {
+  const timeline = document.getElementById("timeline");
+  timeline.innerHTML = "";
+
+  for (let hour = 0; hour < 24; hour++) {
+    const label = document.createElement("div");
+    label.className = "hour-label";
+    label.style.top = `${hour * 60}px`;
+    label.textContent = `${String(hour).padStart(2, "0")}:00`;
+    timeline.appendChild(label);
+  }
+
+  getTodayEvents().forEach(item => {
+    const [startHour, startMinute] = item.start.split(":").map(Number);
+    const [endHour, endMinute] = item.end.split(":").map(Number);
+
+    const startMinutes = startHour * 60 + startMinute;
+    const endMinutes = endHour * 60 + endMinute;
+    const duration = endMinutes - startMinutes;
+
+    const block = document.createElement("div");
+    block.className = "timeline-event";
+    block.style.top = `${startMinutes}px`;
+    block.style.height = `${Math.max(duration, 24)}px`;
+
+    const title = document.createElement("strong");
+    title.textContent = item.title;
+
+    const time = document.createElement("span");
+    time.textContent = `${item.start}－${item.end}`;
+
+    block.append(title, time);
+    timeline.appendChild(block);
+  });
+}
+
+// 日期切換
+function changeDate(amount) {
+  const date = new Date(selectedDate + "T00:00:00");
+  date.setDate(date.getDate() + amount);
+  selectedDate = getDateKey(date);
+  renderAll();
+}
+
+document.getElementById("prevDay").addEventListener("click", () => {
+  changeDate(-1);
+});
+
+document.getElementById("nextDay").addEventListener("click", () => {
+  changeDate(1);
+});
+
+document.getElementById("todayBtn").addEventListener("click", () => {
+  selectedDate = getDateKey(new Date());
+  renderAll();
+});
+
+// 匯出 JSON 備份
+document.getElementById("exportBtn").addEventListener("click", () => {
+  const backup = {
+    app: "daily-flow",
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    tasks: data.tasks,
+    events: data.events
+  };
+
+  const blob = new Blob(
+    [JSON.stringify(backup, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `每日時間管理備份_${getDateKey(new Date())}.json`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  URL.revokeObjectURL(url);
+});
+
+// 匯入 JSON 還原
+document.getElementById("importBtn").addEventListener("click", () => {
+  document.getElementById("importFile").click();
+});
+
+document.getElementById("importFile").addEventListener("change", async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  try {
+    const text = await file.text();
+    const backup = JSON.parse(text);
+
+    if (
+      !backup ||
+      !Array.isArray(backup.tasks) ||
+      !Array.isArray(backup.events)
+    ) {
+      throw new Error("備份檔格式不正確。");
+    }
+
+    const validTasks = backup.tasks.every(task =>
+      task &&
+      typeof task.id === "string" &&
+      typeof task.date === "string" &&
+      typeof task.title === "string" &&
+      typeof task.done === "boolean"
     );
 
-    if (!button) return;
+    const validEvents = backup.events.every(item =>
+      item &&
+      typeof item.id === "string" &&
+      typeof item.date === "string" &&
+      typeof item.title === "string" &&
+      typeof item.start === "string" &&
+      typeof item.end === "string" &&
+      typeof item.note === "string"
+    );
 
-    const id = button.dataset.eventId;
-
-    askConfirm({
-      title: "確定刪除這個行程？",
-
-      message:
-        "刪除後，這個行程也會從左側時間軸移除。",
-
-      onAccept: () => {
-        state.events = state.events.filter(
-          item => item.id !== id
-        );
-
-        saveState();
-        render();
-
-        showToast("已刪除行程");
-      }
-    });
-  });
-
-  // 確認刪除視窗
-  $("#cancelConfirm").addEventListener("click", () => {
-    pendingConfirm = null;
-    $("#confirmModal").close();
-  });
-
-  $("#acceptConfirm").addEventListener("click", () => {
-    const action = pendingConfirm;
-
-    pendingConfirm = null;
-    $("#confirmModal").close();
-
-    if (action) action();
-  });
-
-  // 每分鐘更新目前時間線
-  setInterval(() => {
-    if (selectedDate === dateKey(new Date())) {
-      renderTimeline();
+    if (!validTasks || !validEvents) {
+      throw new Error("備份檔內的資料格式不完整或不正確。");
     }
-  }, 60000);
 
-  // 初始載入
-  render();
+    const confirmed = confirm(
+      `備份檔包含 ${backup.tasks.length} 項待辦事項及 ` +
+      `${backup.events.length} 個行程。\n\n` +
+      "匯入後會取代目前瀏覽器內的所有資料，確定要還原嗎？\n\n" +
+      "建議先匯出目前資料作為備份。"
+    );
 
-})();
+    if (!confirmed) return;
+
+    data = {
+      tasks: backup.tasks,
+      events: backup.events
+    };
+
+    saveData();
+    renderAll();
+
+    alert("資料已成功匯入還原！");
+  } catch (error) {
+    alert("匯入失敗：" + error.message);
+  } finally {
+    event.target.value = "";
+  }
+});
+
+// 啟動網站
+renderAll();
