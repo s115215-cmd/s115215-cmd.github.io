@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Daily Flow｜每日時間管理</title>
+  <title>Daily Flow｜每日生活管理</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,130 +13,146 @@
         <h1>Daily Flow</h1>
         <p>讓每一天，都有自己的節奏。</p>
       </div>
-      <div class="header-actions">
+      <div class="backup-actions">
         <button id="exportBtn" class="secondary-btn">匯出備份</button>
         <button id="importBtn" class="secondary-btn">匯入還原</button>
         <input id="importFile" type="file" accept=".json,application/json" hidden>
       </div>
     </header>
 
-    <section class="date-panel">
-      <div class="date-heading">
-        <button id="prevDay" class="round-btn" aria-label="前一天">‹</button>
-        <div>
-          <h2 id="selectedDateTitle">今日行程</h2>
-          <p id="selectedDateText"></p>
-        </div>
-        <button id="nextDay" class="round-btn" aria-label="後一天">›</button>
-        <button id="todayBtn" class="today-btn">回到今天</button>
+    <nav class="main-tabs">
+      <button class="tab-btn active" data-page="plannerPage">每日規劃</button>
+      <button class="tab-btn" data-page="habitPage">習慣追蹤</button>
+    </nav>
+
+    <section id="plannerPage">
+      <div class="date-panel">
+        <button id="prevDate" class="icon-btn">‹</button>
+        <div id="dateScroller" class="date-scroller"></div>
+        <button id="nextDate" class="icon-btn">›</button>
+        <button id="todayBtn" class="secondary-btn">今天</button>
       </div>
-      <div id="dateScroller" class="date-scroller"></div>
+
+      <main class="main-grid">
+        <section class="panel timeline-panel">
+          <div class="panel-heading">
+            <h2>每日時間軸</h2>
+            <span id="selectedDateText"></span>
+          </div>
+          <div id="timeline" class="timeline"></div>
+        </section>
+
+        <aside class="side-column">
+          <section class="panel">
+            <h2>新增行程</h2>
+            <form id="eventForm">
+              <label for="eventTitle">行程名稱</label>
+              <input id="eventTitle" required placeholder="例如：讀書、運動">
+
+              <div class="form-row">
+                <div>
+                  <label for="eventStart">開始時間</label>
+                  <input id="eventStart" type="time" value="09:00" required>
+                </div>
+                <div>
+                  <label for="eventEnd">結束時間</label>
+                  <input id="eventEnd" type="time" value="10:00" required>
+                </div>
+              </div>
+
+              <label for="eventNote">備註</label>
+              <textarea id="eventNote" rows="2" placeholder="行程備註（選填）"></textarea>
+
+              <label for="eventRepeat">重複方式</label>
+              <select id="eventRepeat">
+                <option value="none">不重複</option>
+                <option value="weekly">每週重複</option>
+              </select>
+
+              <div id="repeatOptions" hidden>
+                <label for="repeatEndMode">重複結束方式</label>
+                <select id="repeatEndMode">
+                  <option value="never">永久重複，直到手動取消</option>
+                  <option value="date">設定結束日期</option>
+                </select>
+                <label for="repeatEndDate">結束日期</label>
+                <input id="repeatEndDate" type="date" disabled>
+              </div>
+
+              <button class="primary-btn" type="submit">新增行程</button>
+            </form>
+          </section>
+
+          <section class="panel">
+            <h2>今日待辦</h2>
+            <form id="taskForm" class="inline-form">
+              <input id="taskInput" placeholder="輸入待辦事項..." required>
+              <button class="primary-btn" type="submit">新增</button>
+            </form>
+            <div class="task-toolbar">
+              <span>勾選左側方框以選取刪除項目</span>
+              <button id="deleteTasksBtn" class="danger-btn">刪除選取項目</button>
+            </div>
+            <ul id="taskList" class="task-list"></ul>
+          </section>
+
+          <section class="panel pomodoro-panel">
+            <h2>番茄鐘專注</h2>
+            <div id="pomodoroMode" class="pomodoro-mode">準備專注</div>
+            <div id="pomodoroTimer" class="pomodoro-timer">25:00</div>
+            <div class="pomodoro-buttons">
+              <button id="pomodoroStart" class="primary-btn">開始</button>
+              <button id="pomodoroStop" class="danger-btn">停止</button>
+            </div>
+            <p>累積專注時間：<strong id="focusTotal">0 分鐘</strong></p>
+            <p class="small-note">專注 25 分鐘後休息 5 分鐘，休息結束會自動開始下一輪。</p>
+          </section>
+        </aside>
+      </main>
     </section>
 
-    <main class="main-grid">
-      <section class="panel timeline-panel">
-        <div class="section-heading">
-          <h2>每日時間軸</h2>
-          <span>00:00 — 23:59</span>
+    <section id="habitPage" class="habit-page" hidden>
+      <section class="panel">
+        <div class="habit-header">
+          <div>
+            <h2>習慣追蹤</h2>
+            <p>每天一點點，累積成自己的好習慣。</p>
+          </div>
+          <div class="habit-date-controls">
+            <button id="habitPrevDay" class="icon-btn">‹</button>
+            <strong id="habitDateText"></strong>
+            <button id="habitNextDay" class="icon-btn">›</button>
+            <button id="habitTodayBtn" class="secondary-btn">今天</button>
+          </div>
         </div>
-        <div id="timeline" class="timeline"></div>
+
+        <div class="habit-summary">
+          <div class="summary-card">
+            <span>今日完成</span>
+            <strong id="habitCompleted">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>習慣總數</span>
+            <strong id="habitTotalCount">0</strong>
+          </div>
+          <div class="summary-card">
+            <span>累積打卡</span>
+            <strong id="habitTotalChecks">0</strong>
+          </div>
+        </div>
+
+        <form id="habitForm" class="habit-form">
+          <input id="habitName" placeholder="新增一個想培養的習慣..." required>
+          <input id="habitDescription" placeholder="備註（選填）">
+          <button class="primary-btn" type="submit">新增習慣</button>
+        </form>
+
+        <div id="habitList" class="habit-list"></div>
       </section>
-
-      <div class="right-column">
-        <section class="panel pomodoro-panel">
-          <div class="section-heading">
-            <h2>專注番茄鐘</h2>
-            <span id="pomodoroPhaseLabel">準備專注</span>
-          </div>
-          <div id="pomodoroDisplay" class="pomodoro-display">25:00</div>
-          <p id="pomodoroStatus" class="muted-text">專注 25 分鐘，休息 5 分鐘。</p>
-          <div class="pomodoro-buttons">
-            <button id="pomodoroStart" class="primary-btn">開始</button>
-            <button id="pomodoroStop" class="secondary-btn">停止</button>
-            <button id="pomodoroReset" class="secondary-btn">重設</button>
-          </div>
-          <div class="focus-total">
-            今日累積專注：
-            <strong id="focusTotal">0 分鐘</strong>
-          </div>
-          <p class="small-note">背景分頁會依照實際時間校正計時。請允許瀏覽器通知，以便收到階段提醒。</p>
-          <button id="notificationBtn" class="text-btn">開啟通知權限</button>
-        </section>
-
-        <section class="panel task-panel">
-          <div class="section-heading">
-            <h2>待辦事項</h2>
-            <span id="taskCount">0 項</span>
-          </div>
-          <form id="taskForm" class="inline-form">
-            <input id="taskInput" type="text" placeholder="輸入新的待辦事項..." required>
-            <button class="primary-btn" type="submit">新增</button>
-          </form>
-          <div id="taskList" class="task-list"></div>
-          <button id="deleteTasksBtn" class="danger-btn">刪除勾選項目</button>
-        </section>
-
-        <section class="panel event-panel">
-          <div class="section-heading">
-            <h2>新增行程</h2>
-          </div>
-          <form id="eventForm" class="event-form">
-            <label>
-              行程名稱
-              <input id="eventTitle" type="text" placeholder="例如：英文課" required>
-            </label>
-            <div class="time-inputs">
-              <label>
-                開始時間
-                <input id="eventStart" type="time" value="09:00" required>
-              </label>
-              <label>
-                結束時間
-                <input id="eventEnd" type="time" value="10:00" required>
-              </label>
-            </div>
-            <label>
-              備註
-              <textarea id="eventNote" rows="2" placeholder="選填"></textarea>
-            </label>
-
-            <div class="repeat-box">
-              <label class="check-label">
-                <input id="eventRepeat" type="checkbox">
-                每週固定重複
-              </label>
-              <div id="repeatOptions" class="repeat-options" hidden>
-                <label>
-                  重複結束方式
-                  <select id="repeatEndMode">
-                    <option value="never">永久重複，直到手動停止</option>
-                    <option value="date">設定結束日期</option>
-                  </select>
-                </label>
-                <label id="repeatEndDateWrap" hidden>
-                  結束日期
-                  <input id="repeatEndDate" type="date">
-                </label>
-                <p class="small-note">系統會依照行程建立當天的星期，自動顯示之後每週的行程。</p>
-              </div>
-            </div>
-
-            <button class="primary-btn full-btn" type="submit">儲存行程</button>
-          </form>
-        </section>
-
-        <section class="panel event-list-panel">
-          <div class="section-heading">
-            <h2>當日行程列表</h2>
-            <span id="eventCount">0 項</span>
-          </div>
-          <div id="eventList" class="event-list"></div>
-        </section>
-      </div>
-    </main>
+    </section>
 
     <footer>
-      Daily Flow · 每一天都值得好好安排
+      <p>Daily Flow · 你的每日生活管理空間</p>
     </footer>
   </div>
 
